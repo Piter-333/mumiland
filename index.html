@@ -1,0 +1,2960 @@
+﻿<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One Page</title>
+  <style>
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #020617;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(212, 175, 55, 0.15) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(29, 63, 122, 0.25) 0%, transparent 50%),
+        linear-gradient(135deg, #020617 0%, #040d21 50%, #000000 100%);
+    }
+
+    .tool-panel {
+      position: fixed;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 240px;
+      max-height: 88vh;
+      overflow: auto;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(7, 18, 43, 0.92);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      color: #f2d78a;
+      font: 13px/1.25 Arial, sans-serif;
+      z-index: 1200;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 220ms ease, opacity 220ms ease;
+    }
+
+    .tool-panel.hidden {
+      transform: translate(-115%, -50%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tool-show {
+      position: fixed;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1201;
+      display: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(212, 175, 55, 0.7);
+      background: rgba(7, 18, 43, 0.95);
+      color: #f2d78a;
+      cursor: pointer;
+    }
+
+    .tool-show.visible {
+      display: block;
+    }
+
+    /* Hide editor UI in play mode */
+    #tool-panel,
+    #show-tools {
+      display: none !important;
+    }
+
+    .tool-panel .title {
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .tool-panel .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tool-panel select,
+    .tool-panel input,
+    .tool-panel button {
+      font: 12px Arial, sans-serif;
+    }
+
+    .tool-panel input {
+      width: 68px;
+    }
+
+    .tool-panel .move-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 4px;
+      width: 120px;
+    }
+
+    .placed-sprite.editable-drag {
+      cursor: grab;
+    }
+
+    .placed-sprite.dragging {
+      cursor: grabbing;
+    }
+
+    /* tool-panel is visible */
+    .tool-show {
+      display: none;
+    }
+
+
+    .container {
+      position: relative;
+      width: 1272px;
+      height: 716px;
+      transform: translateX(160px);
+      overflow: hidden;
+      border-radius: 24px;
+      background-color: #050a14;
+      border: 4px solid #b8860b;
+      box-shadow:
+        0 0 0 8px #020617,
+        0 0 0 12px #d4af37,
+        0 40px 100px rgba(0, 0, 0, 0.95);
+    }
+
+    .bg-video {
+      display: none;
+    }
+
+    .bg-webgl {
+      position: absolute;
+      left: -120px;
+      top: 0;
+      width: calc(100% + 240px);
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .bg-webgl canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .dice-view {
+      position: absolute;
+      left: 604px;
+      top: 410px;
+      z-index: 300;
+      width: 150px;
+      height: 150px;
+      transform: translate(-50%, -62%);
+    }
+
+    .chip-view {
+      position: absolute;
+      left: 1041px;
+      top: 620px;
+      z-index: 200;
+      width: 170px;
+      height: 230px;
+      transform: translate(-50%, -118%);
+      transition: left 520ms ease, top 520ms ease;
+      pointer-events: none;
+    }
+
+    /* Isolated layer — mix-blend-mode screen stays inside it, never leaks to chip/dice */
+    #sprites-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      isolation: isolate;
+      pointer-events: none;
+    }
+
+    .placed-sprite {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: center center;
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      backface-visibility: hidden;
+      image-rendering: auto;
+      will-change: transform;
+      mix-blend-mode: normal;
+    }
+
+    .controls {
+      position: absolute;
+      left: 604px;
+      top: 530px;
+      z-index: 350;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid #ffdb70;
+      background: linear-gradient(180deg, #fce5d8 0%, #ebb49c 100%);
+      box-shadow:
+        0 4px 0 #b37357,
+        0 8px 16px rgba(0, 0, 0, 0.4),
+        inset 0 2px 4px rgba(255, 255, 255, 0.6),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.15);
+      backdrop-filter: blur(2px);
+    }
+
+    .controls::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 5px 5px, #ffdb70 2px, #d4931a 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 5px) 5px, #ffdb70 2px, #d4931a 4px, transparent 5px),
+        radial-gradient(circle at 5px calc(100% - 5px), #ffdb70 2px, #d4931a 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), #ffdb70 2px, #d4931a 4px, transparent 5px);
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+    }
+
+    #roll-btn {
+      position: relative;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 16px;
+      font: 900 13px "Arial Rounded MT Bold", "Comic Sans MS", Arial, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #fff;
+      background: linear-gradient(180deg, #7ad444 0%, #4a9e18 100%);
+      cursor: pointer;
+      box-shadow:
+        0 4px 0 #2b610c,
+        0 6px 8px rgba(0, 0, 0, 0.3),
+        inset 0 2px 3px rgba(255, 255, 255, 0.4);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      transition: transform 100ms ease, box-shadow 100ms ease;
+      z-index: 2;
+    }
+
+    #roll-btn:hover {
+      background: linear-gradient(180deg, #8de655 0%, #59b324 100%);
+    }
+
+    #roll-btn:active {
+      transform: translateY(2px);
+      box-shadow:
+        0 2px 0 #2b610c,
+        0 2px 4px rgba(0, 0, 0, 0.3),
+        inset 0 1px 2px rgba(255, 255, 255, 0.4);
+    }
+
+    #roll-result {
+      position: relative;
+      min-width: 100px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 2px solid #e29471;
+      color: #6a321d;
+      font: 900 13px "Arial Rounded MT Bold", "Comic Sans MS", Arial, sans-serif;
+      background: linear-gradient(180deg, #fffcf0 0%, #fae6c6 100%);
+      text-align: center;
+      text-transform: uppercase;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15), 0 1px 0 rgba(255, 255, 255, 0.6);
+      z-index: 2;
+    }
+
+    .svitok-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 13, 32, 0.6);
+      backdrop-filter: blur(2px);
+    }
+
+    .svitok-overlay.visible {
+      display: flex;
+    }
+
+    .svitok-card {
+      position: relative;
+      width: min(99vw, 1080px);
+      aspect-ratio: 1.18;
+      background: url("svitok.png") center/contain no-repeat;
+      filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.55));
+    }
+
+    .svitok-text {
+      position: absolute;
+      left: 16%;
+      top: 18%;
+      width: 68%;
+      height: 66%;
+      margin: 0;
+      overflow: hidden;
+      white-space: pre-line;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #4a2d13;
+      font: 700 clamp(11px, 1.05vw, 15px) / 1.28 "Times New Roman", serif;
+      text-shadow: 0 1px 0 rgba(255, 248, 220, 0.4);
+    }
+
+    .svitok-text.start-text {
+      transform: translateY(-22px);
+      font-size: clamp(13px, 1.2vw, 18px) !important;
+      line-height: 1.24;
+    }
+
+    .zloy-bubble.palaga-bubble::after {
+      left: 35%;
+    }
+
+    .zloy-bubble.palaga-bubble::before {
+      left: 35%;
+    }
+
+    .svitok-close {
+      position: absolute;
+      right: 18%;
+      top: 13%;
+      border: 1px solid rgba(95, 57, 24, 0.5);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font: 700 13px Arial, sans-serif;
+      color: #4a2d13;
+      background: rgba(255, 241, 201, 0.75);
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+      transition: background 0.2s ease;
+    }
+
+    .svitok-close:hover {
+      background: rgba(255, 250, 220, 0.9);
+    }
+
+    .bonus-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 13, 32, 0.62);
+      backdrop-filter: blur(2px);
+    }
+
+    .bonus-overlay.visible {
+      display: flex;
+    }
+
+    .bonus-card {
+      width: min(92vw, 620px);
+      border-radius: 16px;
+      border: 1px solid rgba(212, 175, 55, 0.8);
+      background: linear-gradient(180deg, rgba(14, 33, 70, 0.98), rgba(7, 19, 44, 0.98));
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 220, 125, 0.2) inset;
+      padding: 18px 18px 16px;
+      color: #f5e1a5;
+      font-family: Arial, sans-serif;
+    }
+
+    .bonus-title {
+      margin: 0 0 10px;
+      font: 700 18px/1.3 Arial, sans-serif;
+      color: #ffd979;
+    }
+
+    .bonus-task {
+      margin: 0;
+      font: 700 16px/1.5 Arial, sans-serif;
+      color: #fff1ca;
+    }
+
+    .bonus-slot {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 205, 96, 0.72);
+      background: rgba(39, 27, 8, 0.7);
+      color: #ffd986;
+      font: 700 16px/1.4 Arial, sans-serif;
+      word-break: break-word;
+    }
+
+    .bonus-actions {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .bonus-close {
+      border: 1px solid #f0c65a;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font: 700 13px Arial, sans-serif;
+      color: #fff4cf;
+      background: linear-gradient(180deg, #2f5db2 0%, #1b3f86 100%);
+      cursor: pointer;
+    }
+
+    .gift-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 13, 32, 0.62);
+      backdrop-filter: blur(2px);
+    }
+
+    .gift-overlay.visible {
+      display: flex;
+    }
+
+    .gift-card {
+      width: min(92vw, 560px);
+      border-radius: 16px;
+      border: 1px solid rgba(212, 175, 55, 0.8);
+      background: linear-gradient(180deg, rgba(14, 33, 70, 0.98), rgba(7, 19, 44, 0.98));
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 220, 125, 0.2) inset;
+      padding: 18px 18px 16px;
+      color: #f5e1a5;
+      font-family: Arial, sans-serif;
+    }
+
+    .gift-title {
+      margin: 0 0 10px;
+      font: 700 18px/1.3 Arial, sans-serif;
+      color: #ffd979;
+    }
+
+    .gift-task {
+      margin: 0;
+      font: 700 16px/1.5 Arial, sans-serif;
+      color: #fff1ca;
+      white-space: pre-line;
+    }
+
+    .gift-actions {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .gift-close {
+      border: 1px solid #f0c65a;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font: 700 13px Arial, sans-serif;
+      color: #fff4cf;
+      background: linear-gradient(180deg, #2f5db2 0%, #1b3f86 100%);
+      cursor: pointer;
+    }
+
+    /* === DEAD CELL OVERLAY === */
+    .dead-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(20, 5, 5, 0.75);
+      backdrop-filter: blur(2px);
+    }
+
+    .dead-overlay.visible {
+      display: flex;
+    }
+
+    .dead-card {
+      width: min(92vw, 560px);
+      border-radius: 16px;
+      border: 1px solid rgba(212, 55, 55, 0.8);
+      background: linear-gradient(180deg, rgba(70, 14, 14, 0.98), rgba(44, 7, 7, 0.98));
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 125, 125, 0.2) inset;
+      padding: 18px 18px 16px;
+      color: #f5a5a5;
+      font-family: Arial, sans-serif;
+    }
+
+    .dead-title {
+      margin: 0 0 10px;
+      font: 700 20px/1.3 Arial, sans-serif;
+      color: #ff7979;
+    }
+
+    .dead-task {
+      margin: 0;
+      font: 700 16px/1.5 Arial, sans-serif;
+      color: #ffcaca;
+      white-space: pre-line;
+    }
+
+    .dead-actions {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .dead-close {
+      border: 1px solid #f05a5a;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font: 700 13px Arial, sans-serif;
+      color: #ffcfcf;
+      background: linear-gradient(180deg, #b22f2f 0%, #861b1b 100%);
+      cursor: pointer;
+    }
+
+    .zadanie-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 13, 32, 0.62);
+      backdrop-filter: blur(2px);
+    }
+
+    .zadanie-overlay.visible {
+      display: flex;
+    }
+
+    .zadanie-card {
+      width: min(92vw, 560px);
+      border-radius: 16px;
+      border: 1px solid rgba(212, 175, 55, 0.8);
+      background: linear-gradient(180deg, rgba(30, 14, 70, 0.98), rgba(15, 7, 44, 0.98));
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 220, 125, 0.2) inset;
+      padding: 18px 18px 16px;
+      color: #f5e1a5;
+      font-family: Arial, sans-serif;
+    }
+
+    .zadanie-title {
+      margin: 0 0 10px;
+      font: 700 18px/1.3 Arial, sans-serif;
+      color: #ffd979;
+    }
+
+    .zadanie-content {
+      margin: 0;
+      font: 700 16px/1.5 Arial, sans-serif;
+      color: #fff1ca;
+      white-space: pre-line;
+      padding: 15px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      border: 1px dashed rgba(212, 175, 55, 0.4);
+      min-height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .zadanie-actions {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .zadanie-close {
+      border: 1px solid #f0c65a;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font: 700 13px Arial, sans-serif;
+      color: #fff4cf;
+      background: linear-gradient(180deg, #9b2f2f 0%, #681b1b 100%);
+      cursor: pointer;
+    }
+
+
+    .dog-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(25, 5, 5, 0.75);
+      backdrop-filter: blur(2px);
+    }
+
+    .dog-overlay.visible {
+      display: flex;
+    }
+
+    .dog-card {
+      width: min(92vw, 680px);
+      border-radius: 12px;
+      border: 1px solid #c0392b;
+      background: radial-gradient(circle at top, #3b0a0a 0%, #0f0000 100%);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 100, 100, 0.15), 0 0 40px rgba(192, 57, 43, 0.3);
+      padding: 30px;
+      color: #f0d0d0;
+      font-family: inherit;
+      text-align: center;
+    }
+
+    .dog-title {
+      margin: 0 0 20px;
+      font: 400 22px/1.3 Georgia, "Times New Roman", serif;
+      color: #e74c3c;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      text-shadow: 0 0 15px rgba(231, 76, 60, 0.6);
+    }
+
+    .dog-wheel-wrap {
+      position: relative;
+      width: 330px;
+      height: 330px;
+      margin: 0 auto 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #7b1a1a 0%, #c0392b 50%, #5a0f0f 100%);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), inset 0 2px 5px rgba(255, 150, 150, 0.3), 0 0 25px rgba(192, 57, 43, 0.4);
+      padding: 6px;
+    }
+
+    .dog-wheel-wrap::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 60px;
+      height: 60px;
+      transform: translate(-50%, -50%);
+      background: #1a0000;
+      border-radius: 50%;
+      border: 2px solid #e74c3c;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.8), inset 0 2px 4px rgba(255, 100, 100, 0.2), 0 0 10px rgba(231, 76, 60, 0.5);
+      z-index: 5;
+    }
+
+    .dog-pointer {
+      position: absolute;
+      top: -14px;
+      left: 50%;
+      width: 24px;
+      height: 36px;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #e74c3c 0%, #7b1a1a 100%);
+      clip-path: polygon(50% 100%, 0 0, 100% 0);
+      z-index: 6;
+      filter: drop-shadow(0 4px 6px rgba(231, 76, 60, 0.6));
+    }
+
+    .dog-pointer::after {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      background: linear-gradient(180deg, #ff8c7a 0%, #c0392b 100%);
+      clip-path: polygon(50% 100%, 0 0, 100% 0);
+    }
+
+    .dog-wheel {
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      border: 1px solid #5a0f0f;
+      background: conic-gradient(#7b1a1a 0deg 1deg, #200000 1deg 51deg, #7b1a1a 51deg 52deg,
+          #7b1a1a 52deg 53deg, #2e0000 53deg 103deg, #7b1a1a 103deg 104deg,
+          #7b1a1a 104deg 105deg, #200000 105deg 155deg, #7b1a1a 155deg 156deg,
+          #7b1a1a 156deg 157deg, #2e0000 157deg 207deg, #7b1a1a 207deg 208deg,
+          #7b1a1a 208deg 209deg, #200000 209deg 259deg, #7b1a1a 259deg 260deg,
+          #7b1a1a 260deg 261deg, #2e0000 261deg 311deg, #7b1a1a 311deg 312deg,
+          #7b1a1a 312deg 313deg, #200000 313deg 359deg, #7b1a1a 359deg 360deg);
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9);
+      transform: rotate(0deg);
+      transition: transform 6s cubic-bezier(0.05, 0.95, 0.1, 1);
+      overflow: hidden;
+    }
+
+    .dog-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform-origin: 0 0;
+      color: #ffb0a0;
+      font: 400 10px/1 Arial, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      pointer-events: none;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 2;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .dog-slot {
+      margin-top: 10px;
+      padding: 0;
+      color: #e74c3c;
+      font: 400 18px/1.4 Georgia, "Times New Roman", serif;
+      word-break: break-word;
+      min-height: 26px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: none;
+      text-shadow: 0 0 10px rgba(231, 76, 60, 0.5);
+    }
+
+    .dog-price {
+      margin-top: 8px;
+      color: #ffffff;
+      font: 700 24px/1.2 Arial, sans-serif;
+      display: none;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .dog-actions {
+      margin-top: 24px;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .dog-spin,
+    .dog-close {
+      border: 1px solid #e74c3c;
+      border-radius: 6px;
+      padding: 12px 32px;
+      font: 400 14px "Helvetica Neue", Arial, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #e74c3c;
+      background: transparent;
+      cursor: pointer;
+      transition: all 200ms ease;
+    }
+
+    .dog-spin:hover,
+    .dog-close:hover {
+      background: rgba(231, 76, 60, 0.15);
+      box-shadow: 0 0 15px rgba(231, 76, 60, 0.3);
+    }
+
+    .dog-spin:active,
+    .dog-close:active {
+      transform: scale(0.98);
+      background: rgba(231, 76, 60, 0.25);
+    }
+
+    .fish-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 18, 25, 0.7);
+      backdrop-filter: blur(2px);
+    }
+
+    .fish-overlay.visible {
+      display: flex;
+    }
+
+    .fish-card {
+      width: min(92vw, 680px);
+      border-radius: 12px;
+      border: 1px solid #ffd04f;
+      background: radial-gradient(circle at top, #062f3a 0%, #000c0f 100%);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      padding: 30px;
+      color: #e5e5e5;
+      font-family: inherit;
+      text-align: center;
+    }
+
+    .fish-title {
+      margin: 0 0 20px;
+      font: 400 22px/1.3 Georgia, "Times New Roman", serif;
+      color: #ffd04f;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .fish-wheel-wrap {
+      position: relative;
+      width: 480px;
+      height: 480px;
+      margin: 0 auto 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #b8860b 0%, #ffd700 50%, #8b6508 100%);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), inset 0 2px 5px rgba(255, 255, 255, 0.4);
+      padding: 6px;
+    }
+
+    .fish-wheel-wrap::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 96px;
+      height: 96px;
+      transform: translate(-50%, -50%);
+      background: #021a22;
+      border-radius: 50%;
+      border: 2px solid #ffd04f;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.8), inset 0 2px 4px rgba(255, 255, 255, 0.1);
+      z-index: 5;
+    }
+
+    .fish-pointer {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      width: 32px;
+      height: 48px;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
+      clip-path: polygon(50% 100%, 0 0, 100% 0);
+      z-index: 6;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+    }
+
+    .fish-pointer::after {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      background: linear-gradient(180deg, #ffea8c 0%, #d4931a 100%);
+      clip-path: polygon(50% 100%, 0 0, 100% 0);
+    }
+
+    .fish-wheel {
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      border: 1px solid #3a2b0b;
+      background: repeating-conic-gradient(from 0deg,
+          #ffd04f 0deg 1deg, #053b49 1deg 14deg,
+          #ffd04f 14deg 16deg, #096179 16deg 29deg,
+          #ffd04f 29deg 30deg);
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+      transform: rotate(0deg);
+      transition: transform 6s cubic-bezier(0.05, 0.95, 0.1, 1);
+      overflow: hidden;
+    }
+
+    .fish-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform-origin: 0 0;
+      color: #fff;
+      font: 700 11px/1.2 Arial, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: normal;
+      pointer-events: none;
+      max-width: 175px;
+      font-weight: bold;
+      z-index: 2;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .fish-slot {
+      margin-top: 10px;
+      padding: 0;
+      color: #ffd04f;
+      font: 400 18px/1.4 Georgia, "Times New Roman", serif;
+      word-break: break-word;
+      min-height: 26px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: none;
+    }
+
+    .fish-price {
+      margin-top: 8px;
+      color: #ffffff;
+      font: 700 24px/1.2 Arial, sans-serif;
+      display: none;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .fish-actions {
+      margin-top: 24px;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .fish-spin,
+    .fish-close {
+      border: 1px solid #ffd04f;
+      border-radius: 6px;
+      padding: 12px 32px;
+      font: 400 14px "Helvetica Neue", Arial, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #ffd04f;
+      background: transparent;
+      cursor: pointer;
+      transition: all 200ms ease;
+    }
+
+    .fish-spin:hover,
+    .fish-close:hover {
+      background: rgba(255, 208, 79, 0.1);
+      box-shadow: 0 0 10px rgba(255, 208, 79, 0.2);
+    }
+
+    .fish-spin:active,
+    .fish-close:active {
+      transform: scale(0.98);
+      background: rgba(255, 208, 79, 0.2);
+    }
+
+
+    /* === SPEECH BUBBLE (zloy) === */
+    .zloy-bubble {
+      position: absolute;
+      display: none;
+      background: rgba(40, 45, 60, 0.97);
+      color: #e0e6ed;
+      font: 400 11px/1.5 Georgia, serif;
+      border-radius: 14px;
+      border: 2px solid #5a82cc;
+      padding: 10px 14px;
+      max-width: 210px;
+      white-space: pre-line;
+      text-align: left;
+      z-index: 3000;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      transform: translate(-50%, -140%);
+      animation: bubblePopZloy 0.25s ease;
+    }
+
+    .zloy-bubble.visible {
+      display: block;
+    }
+
+    .zloy-bubble-name {
+      display: block;
+      font: 700 12px/1.4 Georgia, serif;
+      color: #8bb4ff;
+      margin-bottom: 5px;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid rgba(90, 130, 204, 0.4);
+      padding-bottom: 4px;
+    }
+
+    /* tail pointing down */
+    .zloy-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #5a82cc;
+    }
+
+    .zloy-bubble::before {
+      content: '';
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: rgba(40, 45, 60, 0.97);
+      z-index: 1;
+    }
+
+    @keyframes bubblePopZloy {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -150%) scale(0.85);
+      }
+
+      to {
+        opacity: 1;
+        transform: translate(-50%, -140%) scale(1);
+      }
+    }
+
+
+    /* === TIME OVERLAY === */
+    .svitok-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 5, 2, 0.7);
+      backdrop-filter: blur(2px);
+      transition: background 0.3s;
+    }
+
+    .svitok-overlay.finish-darkness {
+      background: rgba(0, 0, 0, 0.88);
+    }
+
+    .svitok-overlay.finish-darkness .svitok-card {
+      width: 1080px;
+      max-width: none;
+      transform: scale(1.7);
+      transform-origin: center center;
+    }
+
+    .svitok-text.finish-text {
+      font-size: clamp(9px, 0.8vw, 12px) !important;
+      line-height: 1.12;
+      transform: translateY(-26px);
+    }
+
+    .time-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(20, 20, 25, 0.85);
+      backdrop-filter: blur(3px);
+    }
+
+    .time-overlay.visible {
+      display: flex;
+    }
+
+    .time-card {
+      width: min(92vw, 420px);
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2a2a35 0%, #15151a 100%);
+      border: 2px solid #5a82cc;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), inset 0 2px 5px rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      padding: 24px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: inherit;
+      text-align: center;
+    }
+
+    .time-title {
+      margin: 0 0 15px;
+      font: 400 22px/1.3 Georgia, "Times New Roman", serif;
+      color: #8bb4ff;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .time-task {
+      margin: 0 0 15px;
+      font: 400 16px/1.5 Arial, sans-serif;
+      color: #e0e6ed;
+    }
+
+    .time-timer-display {
+      font: 700 48px/1 Arial, sans-serif;
+      color: #ff5e5e;
+      margin: 10px 0 20px;
+      text-shadow: 0 0 15px rgba(255, 94, 94, 0.4);
+    }
+
+    .time-result-msg {
+      font: 700 18px/1.4 Arial, sans-serif;
+      color: #ffd04f;
+      margin: 10px 0 20px;
+      display: none;
+    }
+
+    .time-actions {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .time-btn {
+      min-width: 120px;
+      padding: 12px 20px;
+      font: 700 15px/1 Arial, sans-serif;
+      color: #fff;
+      border: 1px solid #5a82cc;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #3a5799 0%, #1c2e55 100%);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: none;
+    }
+
+    .time-btn:hover {
+      background: linear-gradient(180deg, #4b6ebc 0%, #253d70 100%);
+      transform: translateY(-1px);
+    }
+
+    .time-btn:active {
+      transform: scale(0.98);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+
+<body>
+  <aside class="tool-panel hidden" id="tool-panel">
+    <div class="row" style="justify-content: space-between;">
+      <div class="title">Редактор Клеток</div>
+      <button id="hide-tools" type="button">Скрыть</button>
+    </div>
+    <div class="row">
+      <select id="cell-select" style="min-width: 200px;"></select>
+    </div>
+    <div class="row">
+      <label>X <input id="cell-x" type="number" /></label>
+      <label>Y <input id="cell-y" type="number" /></label>
+      <label>Шаг <input id="cell-step" type="number" value="5" /></label>
+    </div>
+    <div class="row">
+      <div class="move-grid">
+        <span></span><button data-move="up" type="button">↑</button><span></span>
+        <button data-move="left" type="button">←</button><span></span><button data-move="right" type="button">→</button>
+        <span></span><button data-move="down" type="button">↓</button><span></span>
+      </div>
+      <button id="apply-xy" type="button">Применить XY</button>
+    </div>
+    <div class="row">
+      <label>Scale <input id="cell-scale" type="number" step="0.0001" /></label>
+      <label>Rz <input id="cell-rz" type="number" step="1" /></label>
+      <button id="apply-sr" type="button">Применить</button>
+    </div>
+    <div class="row">
+      <button id="copy-one" type="button">Копировать выбранную</button>
+      <button id="copy-all-cells" type="button">Копировать все</button>
+    </div>
+    <div class="row">
+      <button id="delete-cell" type="button">Удалить выбранную</button>
+    </div>
+    <div class="row">
+      <select id="new-cell-asset" style="min-width: 140px;"></select>
+      <button id="add-cell" type="button">Добавить клетку</button>
+    </div>
+    <div id="tool-status" style="font-size:12px; opacity:0.9;"></div>
+  </aside>
+  <button class="tool-show" id="show-tools" type="button">Панель</button>
+
+    <div class="container">
+      <div class="bg-webgl" id="bg-webgl"></div>
+      <div id="sprites-layer">
+      <img class="placed-sprite" data-id="spr1" src="loc1.png" alt=""
+        style="left: 1081px; top: 545px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.3); z-index: -2;" />
+      <img class="placed-sprite" data-id="spr2" src="loc4.png" alt=""
+        style="left: 62px; top: 462px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.4); z-index: -1;" />
+      <img class="placed-sprite" data-id="spr3" src="zloy.png" alt=""
+        style="left: 956px; top: 181px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.096); z-index: 0;" />
+      <img class="placed-sprite" data-id="spr7" src="cub.png" alt=""
+        style="left: 606px; top: 450px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.2095); z-index: 80;" />
+      <!-- Static decorative sprites (not game cells) -->
+      <img class="placed-sprite" data-id="spr8" src="s1mple.png" alt=""
+        style="left: 350px; top: 226px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.13); z-index: 81; mix-blend-mode: normal !important; pointer-events: none;" />
+      <img class="placed-sprite" data-id="spr9" src="vpiska.png" alt=""
+        style="left: 178px; top: 542px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.13); z-index: 83; mix-blend-mode: normal !important; pointer-events: none;" />
+      <img class="placed-sprite" data-id="spr10" src="zubarev.png" alt=""
+        style="left: 942px; top: 239px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.12); z-index: 84; mix-blend-mode: normal !important; pointer-events: none;" />
+      <img class="placed-sprite" data-id="spr11" src="palaga.png" alt=""
+        style="left: 984px; top: 506px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.1); z-index: 999; mix-blend-mode: normal !important; pointer-events: none;" />
+      <img class="placed-sprite" data-id="spr12" src="start.png" alt=""
+        style="left: 1081px; top: 676px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.09); z-index: 1000;" />
+      <img class="placed-sprite" data-id="spr13" src="bonus.png" alt=""
+        style="left: 1021px; top: 665px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1001;" />
+      <img class="placed-sprite" data-id="spr14" src="gift.png" alt=""
+        style="left: 973px; top: 652px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1002;" />
+      <img class="placed-sprite" data-id="spr15" src="zadanie.png" alt=""
+        style="left: 925px; top: 640px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1003;" />
+      <img class="placed-sprite" data-id="spr16" src="stop1.png" alt=""
+        style="left: 879px; top: 623px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1004;" />
+      <img class="placed-sprite" data-id="spr17" src="bonus.png" alt=""
+        style="left: 832px; top: 609px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1005;" />
+      <img class="placed-sprite" data-id="spr18" src="fish.png" alt=""
+        style="left: 788px; top: 590px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1006;" />
+      <img class="placed-sprite" data-id="spr19" src="time.png" alt=""
+        style="left: 824px; top: 573px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1007;" />
+      <img class="placed-sprite" data-id="spr20" src="gift.png" alt=""
+        style="left: 781px; top: 555px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1008;" />
+      <img class="placed-sprite" data-id="spr21" src="bonus.png" alt=""
+        style="left: 817px; top: 534px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1009;" />
+      <img class="placed-sprite" data-id="spr22" src="bonus.png" alt=""
+        style="left: 773px; top: 518px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1010;" />
+      <img class="placed-sprite" data-id="spr23" src="dead.png" alt=""
+        style="left: 810px; top: 496px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1011;" />
+      <img class="placed-sprite" data-id="spr24" src="bonus.png" alt=""
+        style="left: 852px; top: 475px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1012;" />
+      <img class="placed-sprite" data-id="spr25" src="zadanie.png" alt=""
+        style="left: 898px; top: 460px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1013;" />
+      <img class="placed-sprite" data-id="spr26" src="dog.png" alt=""
+        style="left: 941px; top: 440px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1014;" />
+      <img class="placed-sprite" data-id="spr27" src="time.png" alt=""
+        style="left: 897px; top: 422px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1015;" />
+      <img class="placed-sprite" data-id="spr28" src="bonus.png" alt=""
+        style="left: 937px; top: 400px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1016;" />
+      <img class="placed-sprite" data-id="spr29" src="gift.png" alt=""
+        style="left: 978px; top: 380px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1017;" />
+      <img class="placed-sprite" data-id="spr30" src="zadanie.png" alt=""
+        style="left: 1021px; top: 361px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1018;" />
+      <img class="placed-sprite" data-id="spr31" src="bonus.png" alt=""
+        style="left: 974px; top: 345px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1019;" />
+      <img class="placed-sprite" data-id="spr32" src="fish.png" alt=""
+        style="left: 928px; top: 329px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1020;" />
+      <img class="placed-sprite" data-id="spr33" src="stop2.png" alt=""
+        style="left: 884px; top: 317px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1021;" />
+      <img class="placed-sprite" data-id="spr34" src="time.png" alt=""
+        style="left: 837px; top: 302px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1022;" />
+      <img class="placed-sprite" data-id="spr35" src="bonus.png" alt=""
+        style="left: 792px; top: 288px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1023;" />
+      <img class="placed-sprite" data-id="spr36" src="bonus.png" alt=""
+        style="left: 746px; top: 275px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1024;" />
+      <img class="placed-sprite" data-id="spr37" src="dog.png" alt=""
+        style="left: 695px; top: 275px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1025;" />
+      <img class="placed-sprite" data-id="spr38" src="gift.png" alt=""
+        style="left: 644px; top: 275px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1026;" />
+      <img class="placed-sprite" data-id="spr39" src="zadanie.png" alt=""
+        style="left: 593px; top: 275px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1027;" />
+      <img class="placed-sprite" data-id="spr40" src="dead.png" alt=""
+        style="left: 542px; top: 274px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1028;" />
+      <img class="placed-sprite" data-id="spr41" src="bonus.png" alt=""
+        style="left: 495px; top: 286px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1029;" />
+      <img class="placed-sprite" data-id="spr42" src="fish.png" alt=""
+        style="left: 456px; top: 301px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1030;" />
+      <img class="placed-sprite" data-id="spr43" src="zadanie.png" alt=""
+        style="left: 417px; top: 324px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1031;" />
+      <img class="placed-sprite" data-id="spr44" src="stop3.png" alt=""
+        style="left: 378px; top: 346px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1032;" />
+      <img class="placed-sprite" data-id="spr45" src="bonus.png" alt=""
+        style="left: 338px; top: 367px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1033;" />
+      <img class="placed-sprite" data-id="spr46" src="bonus.png" alt=""
+        style="left: 298px; top: 388px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1034;" />
+      <img class="placed-sprite" data-id="spr47" src="zadanie.png" alt=""
+        style="left: 267px; top: 415px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1035;" />
+      <img class="placed-sprite" data-id="spr48" src="gift.png" alt=""
+        style="left: 311px; top: 435px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1036;" />
+      <img class="placed-sprite" data-id="spr49" src="time.png" alt=""
+        style="left: 354px; top: 455px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1037;" />
+      <img class="placed-sprite" data-id="spr50" src="dog.png" alt=""
+        style="left: 397px; top: 473px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1038;" />
+      <img class="placed-sprite" data-id="spr51" src="bonus.png" alt=""
+        style="left: 360px; top: 495px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1039;" />
+      <img class="placed-sprite" data-id="spr52" src="zadanie.png" alt=""
+        style="left: 402px; top: 514px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1040;" />
+      <img class="placed-sprite" data-id="spr53" src="bonus.png" alt=""
+        style="left: 366px; top: 538px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1041;" />
+      <img class="placed-sprite" data-id="spr54" src="bonus.png" alt=""
+        style="left: 412px; top: 553px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1042;" />
+      <img class="placed-sprite" data-id="spr55" src="dead.png" alt=""
+        style="left: 384px; top: 579px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1043;" />
+      <img class="placed-sprite" data-id="spr56" src="gift.png" alt=""
+        style="left: 353px; top: 604px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1044;" />
+      <img class="placed-sprite" data-id="spr57" src="bonus.png" alt=""
+        style="left: 317px; top: 627px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1045;" />
+      <img class="placed-sprite" data-id="spr58" src="fish.png" alt=""
+        style="left: 282px; top: 647px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1046;" />
+      <img class="placed-sprite" data-id="spr59" src="time.png" alt=""
+        style="left: 242px; top: 669px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1047;" />
+      <img class="placed-sprite" data-id="spr60" src="bonus.png" alt=""
+        style="left: 191px; top: 670px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1048;" />
+      <img class="placed-sprite" data-id="spr61" src="stop4.png" alt=""
+        style="left: 144px; top: 656px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1049;" />
+      <img class="placed-sprite" data-id="spr62" src="bonus.png" alt=""
+        style="left: 99px; top: 640px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.055); z-index: 1050;" />
+      <img class="placed-sprite" data-id="spr63" src="finish.png" alt=""
+        style="left: 45px; top: 623px; transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.075); z-index: 1051;" />
+    </div><!-- /#sprites-layer -->
+    <div class="dice-view" id="dice-view"></div>
+    <div class="chip-view" id="chip-view"></div>
+    <div class="controls">
+      <button id="roll-btn" type="button">Кинуть</button>
+      <span id="roll-result">Выпало: -</span>
+    </div>
+
+
+    <div class="dog-overlay" id="dog-overlay">
+      <div class="dog-card">
+        <h3 class="dog-title">🐾 The Dog House</h3>
+        <div class="dog-wheel-wrap">
+          <div class="dog-pointer"></div>
+          <div class="dog-wheel" id="dog-wheel"></div>
+        </div>
+        <div class="dog-slot" id="dog-slot-name"></div>
+        <div class="dog-price" id="dog-price"></div>
+        <div class="dog-actions">
+          <button class="dog-spin" id="dog-spin" type="button">Крутить</button>
+          <button class="dog-close" id="dog-close" type="button" style="display:none;">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="svitok-overlay" id="svitok-overlay">
+      <div class="svitok-card">
+        <button class="svitok-close" id="svitok-close" type="button">Закрыть</button>
+        <p class="svitok-text" id="svitok-text">О, Zloy, ты в гробнице царя,
+          Где скрыта реликвия — древней огня.
+          Лишь тот, кто сквозь испытанья пройдёт,
+          Священный артефакт в руках унесёт.
+
+          Кубик бросай — и судьбу принимай,
+          Задания, риск и награды встречай.
+          Лишь сильный дойдёт до заветной черты —
+          Удачи тебе… и не дрогни в пути</p>
+      </div>
+      <img src="plavnik.png" id="svitok-kost"
+        style="display: none; height: 350px; margin-left: -30px; filter: drop-shadow(0 0 15px rgba(255,200,50,0.5)); z-index: 10;"
+        alt="Kost" />
+    </div>
+
+    <div class="bonus-overlay" id="bonus-overlay">
+      <div class="bonus-card">
+        <h3 class="bonus-title">Бонус клетка</h3>
+        <p class="bonus-task">купи бонус:</p>
+        <div class="bonus-slot" id="bonus-slot-name"></div>
+        <div class="bonus-actions">
+          <button class="bonus-close" id="bonus-close" type="button">Понятно</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="gift-overlay" id="gift-overlay">
+      <div class="gift-card">
+        <h3 class="gift-title">Gift клетка</h3>
+        <p class="gift-task">Розыгрыш чату</p>
+        <div class="bonus-slot">Сумма: 500$</div>
+        <div class="gift-actions">
+          <button class="gift-close" id="gift-close" type="button">Понятно</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dead-overlay" id="dead-overlay">
+      <div class="dead-card">
+        <h3 class="dead-title" id="dead-title">Title</h3>
+        <p class="dead-task" id="dead-task">Task</p>
+        <div class="dead-actions">
+          <button class="dead-close" id="dead-close" type="button">Понятно</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="zadanie-overlay" id="zadanie-overlay">
+      <div class="zadanie-card">
+        <h3 class="zadanie-title">Задание</h3>
+        <div class="zadanie-content" id="zadanie-text">
+          Здесь будет текст задания...
+        </div>
+        <div class="zadanie-actions">
+          <button class="zadanie-close" id="zadanie-close" type="button">Понятно</button>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="fish-overlay" id="fish-overlay">
+      <div class="fish-card">
+        <h3 class="fish-title">Fish клетка</h3>
+        <div class="fish-wheel-wrap">
+          <div class="fish-pointer"></div>
+          <div class="fish-wheel" id="fish-wheel"></div>
+        </div>
+        <div class="fish-slot" id="fish-slot-name"></div>
+        <div class="fish-price" id="fish-price">1500$</div>
+        <div class="fish-actions">
+          <button class="fish-spin" id="fish-spin" type="button">Крутить</button>
+          <button class="fish-close" id="fish-close" type="button" style="display:none;">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="time-overlay" id="time-overlay">
+      <div class="time-card">
+        <h3 class="Time-title">Time Клетка</h3>
+        <p class="time-task" id="time-task-text">Назови 5 фильмов связанные с казино</p>
+        <div class="time-timer-display" id="time-timer-display">10</div>
+        <div class="time-result-msg" id="time-result-msg">Розыгрыш чату 500$</div>
+        <div class="time-actions">
+          <button class="time-btn" id="time-btn-success" type="button">Успел</button>
+          <button class="time-btn" id="time-btn-fail" type="button">Не успел</button>
+          <button class="time-btn" id="time-btn-close" type="button">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script>
+    const host = document.getElementById("dice-view");
+    const chipHost = document.getElementById("chip-view");
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, host.clientWidth / host.clientHeight, 0.1, 10000);
+    camera.position.set(0, 0, 260);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    host.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.8);
+    scene.add(ambient);
+    const directional = new THREE.DirectionalLight(0xffffff, 1);
+    directional.position.set(120, 200, 100);
+    scene.add(directional);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.6);
+    fill.position.set(-120, -60, 140);
+    scene.add(fill);
+
+    const chipScene = new THREE.Scene();
+    const chipCamera = new THREE.PerspectiveCamera(54, chipHost.clientWidth / chipHost.clientHeight, 0.1, 1000);
+    chipCamera.position.set(0, 1.05, 3.6);
+    chipCamera.lookAt(0, 0.8, 0);
+    const chipRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    chipRenderer.setPixelRatio(Math.min(window.devicePixelRatio * 1.5, 3));
+    chipRenderer.setSize(chipHost.clientWidth, chipHost.clientHeight);
+    chipRenderer.outputEncoding = THREE.sRGBEncoding;
+    chipHost.appendChild(chipRenderer.domElement);
+    const chipAmbient = new THREE.AmbientLight(0xffffff, 0.9);
+    chipScene.add(chipAmbient);
+    const chipDir = new THREE.DirectionalLight(0xffffff, 1.1);
+    chipDir.position.set(2, 3, 4);
+    chipScene.add(chipDir);
+
+    // ── Background video: native WebGL, seamless crossfade loop ──────────────
+    (() => {
+      const bgHost = document.getElementById("bg-webgl");
+
+      const bgCanvas = document.createElement("canvas");
+      bgCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+      bgHost.appendChild(bgCanvas);
+
+      // Fallback: plain looping video shown only if WebGL unavailable
+      const fallbackVid = document.createElement("video");
+      fallbackVid.src = "fone1.mp4";
+      fallbackVid.muted = true; fallbackVid.playsInline = true;
+      fallbackVid.autoplay = true; fallbackVid.loop = true; fallbackVid.preload = "auto";
+      fallbackVid.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:0;pointer-events:none;";
+      bgHost.appendChild(fallbackVid);
+
+      const gl = bgCanvas.getContext("webgl", { premultipliedAlpha: false, antialias: false })
+        || bgCanvas.getContext("experimental-webgl");
+
+      if (!gl) { fallbackVid.style.opacity = "1"; fallbackVid.play().catch(() => { }); return; }
+
+      const mainVideo = document.createElement("video");
+      const blendVideo = document.createElement("video");
+      [mainVideo, blendVideo].forEach(v => {
+        v.src = "fone1.mp4"; v.muted = true; v.playsInline = true; v.preload = "auto";
+      });
+
+      // Vertex: simple passthrough
+      const vertSrc = `
+        attribute vec2 a_position;
+        attribute vec2 a_uv;
+        varying vec2 v_uv;
+        void main() { v_uv = a_uv; gl_Position = vec4(a_position, 0.0, 1.0); }
+      `;
+      // Fragment: pure mix — no vignette, no colour shift, no scaling
+      const fragSrc = `
+        precision mediump float;
+        varying vec2 v_uv;
+        uniform sampler2D u_main;
+        uniform sampler2D u_blend;
+        uniform float u_mix;
+        void main() {
+          vec4 a = texture2D(u_main,  v_uv);
+          vec4 b = texture2D(u_blend, v_uv);
+          gl_FragColor = mix(a, b, smoothstep(0.0, 1.0, u_mix));
+        }
+      `;
+
+      const compile = (type, src) => {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
+      };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, vertSrc));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fragSrc));
+      gl.linkProgram(prog);
+
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        fallbackVid.style.opacity = "1"; fallbackVid.play().catch(() => { }); return;
+      }
+      gl.useProgram(prog);
+
+      // Fullscreen quad
+      const geo = new Float32Array([-1, -1, 0, 1, 1, -1, 1, 1, -1, 1, 0, 0, 1, 1, 1, 0]);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, geo, gl.STATIC_DRAW);
+      const stride = 16;
+      const posLoc = gl.getAttribLocation(prog, "a_position");
+      const uvLoc = gl.getAttribLocation(prog, "a_uv");
+      gl.enableVertexAttribArray(posLoc); gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(uvLoc); gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, stride, 8);
+
+      const mkTex = (unit) => {
+        const t = gl.createTexture();
+        gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        return t;
+      };
+      const texMain = mkTex(gl.TEXTURE0);
+      const texBlend = mkTex(gl.TEXTURE1);
+      gl.uniform1i(gl.getUniformLocation(prog, "u_main"), 0);
+      gl.uniform1i(gl.getUniformLocation(prog, "u_blend"), 1);
+      const mixLoc = gl.getUniformLocation(prog, "u_mix");
+
+      let primary = mainVideo, secondary = blendVideo;
+      let overlapActive = false, metaReady = 0, started = false;
+
+      const resize = () => {
+        const w = bgHost.clientWidth || 1512, h = bgHost.clientHeight || 716;
+        if (bgCanvas.width !== w || bgCanvas.height !== h) {
+          bgCanvas.width = w; bgCanvas.height = h; gl.viewport(0, 0, w, h);
+        }
+      };
+
+      const upload = (unit, tex, vid) => {
+        if (vid.readyState < 2) return;
+        gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vid);
+      };
+
+      const syncLoop = () => {
+        const dur = primary.duration;
+        if (!dur || !isFinite(dur)) return 0;
+        const blendDur = Math.min(2.2, Math.max(1.2, dur * 0.28));
+        const threshold = dur - blendDur;
+        const cur = primary.currentTime;
+        if (!overlapActive && cur >= threshold) {
+          overlapActive = true;
+          secondary.currentTime = 0.001;
+          secondary.play().catch(() => { });
+        }
+        if (overlapActive) {
+          const t = Math.min(Math.max((cur - threshold) / blendDur, 0), 1);
+          if (t >= 0.995) {
+            primary.pause(); primary.currentTime = 0.001;
+            const tmp = primary; primary = secondary; secondary = tmp;
+            overlapActive = false;
+            secondary.pause(); secondary.currentTime = 0.001;
+            return 0;
+          }
+          return t;
+        }
+        return 0;
+      };
+
+      const bgRender = () => {
+        resize();
+        if (primary.readyState >= 2) {
+          const mixVal = syncLoop();
+          upload(gl.TEXTURE0, texMain, primary);
+          upload(gl.TEXTURE1, texBlend, secondary);
+          gl.uniform1f(mixLoc, mixVal);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        requestAnimationFrame(bgRender);
+      };
+
+      const markReady = () => {
+        metaReady++;
+        if (metaReady < 2 || started) return;
+        started = true;
+        fallbackVid.pause();
+        primary.currentTime = 0.001; secondary.currentTime = 0.001; secondary.pause();
+        primary.play().finally(() => requestAnimationFrame(bgRender));
+      };
+
+      mainVideo.addEventListener("loadedmetadata", markReady, { once: true });
+      blendVideo.addEventListener("loadedmetadata", markReady, { once: true });
+
+      fallbackVid.play().catch(() => { });
+      mainVideo.load();
+      blendVideo.load();
+    })();
+
+    function updateBackgroundLoop() { } // no-op — bg has its own rAF loop
+
+    let objectModel = null;
+    const rollBtn = document.getElementById("roll-btn");
+    const rollResult = document.getElementById("roll-result");
+    const svitokOverlay = document.getElementById("svitok-overlay");
+    const svitokClose = document.getElementById("svitok-close");
+    const bonusOverlay = document.getElementById("bonus-overlay");
+    const bonusClose = document.getElementById("bonus-close");
+    const bonusSlotName = document.getElementById("bonus-slot-name");
+    const giftOverlay = document.getElementById("gift-overlay");
+    const giftClose = document.getElementById("gift-close");
+    const zadanieOverlay = document.getElementById("zadanie-overlay");
+    const zadanieText = document.getElementById("zadanie-text");
+    const zadanieClose = document.getElementById("zadanie-close");
+    const fishOverlay = document.getElementById("fish-overlay");
+    const fishSlotName = document.getElementById("fish-slot-name");
+    const fishPrice = document.getElementById("fish-price");
+    const fishSpinBtn = document.getElementById("fish-spin");
+    const fishCloseBtn = document.getElementById("fish-close");
+    const fishWheel = document.getElementById("fish-wheel");
+    const dogOverlay = document.getElementById("dog-overlay");
+    const dogSlotName = document.getElementById("dog-slot-name");
+    const dogPrice = document.getElementById("dog-price");
+    const dogSpinBtn = document.getElementById("dog-spin");
+    const dogCloseBtn = document.getElementById("dog-close");
+    const dogWheel = document.getElementById("dog-wheel");
+    let isRolling = false;
+    let rollFramesLeft = 0;
+    let isSettling = false;
+    let settleT = 0;
+    let settleFromQuat = null;
+    let settleToQuat = null;
+    let pendingFrontKey = "posZ";
+    const angularVelocity = new THREE.Vector3(0, 0, 0);
+    const frontPresets = {
+      posZ: [0, 0, 0],
+      negZ: [0, Math.PI, 0],
+      posX: [0, -Math.PI / 2, 0],
+      negX: [0, Math.PI / 2, 0],
+      posY: [-Math.PI / 2, 0, 0],
+      negY: [Math.PI / 2, 0, 0]
+    };
+    // Base island tilt: keep dice visually standing on island plane.
+    const DICE_BASE_X = THREE.MathUtils.degToRad(16);
+    const DICE_BASE_Y = THREE.MathUtils.degToRad(-2);
+    const DICE_BASE_Z = THREE.MathUtils.degToRad(-7);
+    const baseIslandQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(DICE_BASE_X, DICE_BASE_Y, DICE_BASE_Z)
+    );
+
+    function getFaceQuaternion(faceKey) {
+      const [fx, fy, fz] = frontPresets[faceKey];
+      const faceQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(fx, fy, fz));
+      return baseIslandQuat.clone().multiply(faceQuat);
+    }
+    const frontAxisToValue = {
+      posZ: 1,
+      negZ: 6,
+      posX: 2,
+      negX: 5,
+      posY: 3,
+      negY: 4
+    };
+    const calibratedValueMap = {
+      1: 4,
+      2: 2,
+      3: 1,
+      4: 6,
+      5: 5,
+      6: 3
+    };
+    let chipModel = null;
+    const CHIP_ENABLED = true;
+    let chipSpinEnabled = true;
+    const CHIP_Y_OFFSET = 84;
+    const CHIP_STEP_PAUSE_MS = 90;
+    const bonusSlotsPool = [
+      "le cowboy",
+      "666",
+      "sugar rush1000",
+      "fruit party 2",
+      "dork unit",
+      "5 lions Megaways",
+      "le zeus",
+      "wild west gold",
+      "lady wolf moon",
+      "le bandit",
+      "knight hot spotz",
+      "wanted dead or a wild",
+      "mining rush",
+      "the vampires 2",
+      "frkn bananas",
+      "5 frozen",
+      "Crew",
+      "starlight Princess",
+      "kraken",
+      "hot ross",
+      "le king",
+      "santa mummy",
+      "money train 3",
+      "money train 4",
+      "starlight Princess 1000",
+      "ice Princess",
+      "r.i.p city",
+      "anubis"
+    ];
+
+    const fishSlotsPool = [
+      "Big Bass Secrets of the Golden Lake",
+      "Big Bass Splash",
+      "Big Bass Vegas Double Down Deluxe",
+      "Big Bass Floats My Boat",
+      "Big Bass Bonanza",
+      "Big Bass Amazon Xtreme",
+      "Big Bass Bonanza 1000",
+      "Big Bass Boxing Bonus Round",
+      "Big Bass Hold & Spinner",
+      "Big Bass Splash 1000",
+      "Big Bass Mission Fishin\u2019",
+      "Big Bass Reel Repeat",
+      "Big Bass Bonanza 3 Reeler",
+      "Big Bass Return to the Races",
+      "Big Bass Bonanza Megaways",
+      "Big Bass Keeping it Reel",
+      "Big Bass Hold & Spinner Megaways",
+      "Big Bass Reel Action",
+      "Big Bass Crash",
+      "Christmas Big Bass Bonanza",
+      "Big Bass Bash",
+      "Big Bass Halloween",
+      "Bigger Bass Bonanza",
+      "Bigger Bass Splash"
+    ];
+    let fishWheelDeg = 0;
+    let fishIsSpinning = false;
+
+    const dogSlotsPool = [
+      "The Dog House",
+      "The Dog House Megaways",
+      "The Dog House Royal Hunt",
+      "The Dog House Multihold",
+      "The Dog House: Dog or Alive",
+      "The Dog House: Big Bad Wolf",
+      "The Dog House Multihold Crew"
+    ];
+    let dogWheelDeg = 0;
+    let dogIsSpinning = false;
+
+    function showSvitok(type) {
+      const svitokText = document.getElementById("svitok-text");
+      const svitokKost = document.getElementById("svitok-kost");
+      const svitokClose = document.getElementById("svitok-close");
+
+      if (svitokText) {
+        if (type === "finish") {
+          svitokOverlay.classList.add("finish-darkness");
+          svitokText.classList.add("finish-text");
+          svitokText.classList.remove("start-text");
+          if (svitokKost) svitokKost.style.display = "block";
+          if (svitokClose) svitokClose.style.display = "none";
+          svitokText.textContent = `Ты выжил. Дошёл. Не свернул по пути.\nСумел до финала игру довести.\nЛовушки, проклятья, пески и года —\nНичто не смогло удержать тебя.\n\nИ в зале, где золото льётся рекой,\nТы взял этот трофей своей рукой.\nПлавник Акулы — артефакт везенья,\nПредмет для отважных, для тех, кто в движенье.\n\nТеперь не судьба тебе пишет маршрут —\nТы сам выбираешь, куда держать путь.`;
+        } else {
+          svitokOverlay.classList.remove("finish-darkness");
+          svitokText.classList.remove("finish-text");
+          svitokText.classList.add("start-text");
+          if (svitokKost) svitokKost.style.display = "none";
+          if (svitokClose) svitokClose.style.display = "block";
+          svitokText.textContent = `О, Zloy, ты в гробнице царя,\nГде скрыта реликвия — древней огня.\nЛишь тот, кто сквозь испытанья пройдёт,\nСвященный артефакт в руках унесёт.\n\nКубик бросай — и судьбу принимай,\nЗадания, риск и награды встречай.\nЛишь сильный дойдёт до заветной черты —\nУдачи тебе… и не дрогни в пути`;
+        }
+      }
+      svitokOverlay.classList.add("visible");
+    }
+
+    function hideSvitok() {
+      svitokOverlay.classList.remove("visible");
+    }
+
+    function showBonusTask(slotName) {
+      bonusSlotName.textContent = slotName || "-";
+      bonusOverlay.classList.add("visible");
+    }
+
+    function hideBonusTask() {
+      bonusOverlay.classList.remove("visible");
+    }
+
+    function showGiftTask() {
+      giftOverlay.classList.add("visible");
+    }
+
+    function hideGiftTask() {
+      giftOverlay.classList.remove("visible");
+    }
+
+    // === DEAD OVERLAY ===
+    const deadOverlay = document.getElementById("dead-overlay");
+    const deadTitle = document.getElementById("dead-title");
+    const deadTask = document.getElementById("dead-task");
+    const deadClose = document.getElementById("dead-close");
+    const stopMessages = {
+      "stop1.png": {
+        title: "palaga",
+        spriteId: "spr11",
+        offsetX: 34,
+        offsetY: -16,
+        text: "Путник, наконец и ты пришёл,\nСквозь песок к моим гробницам путь нашёл.\nМне древний дух велел тебе сказать,\nВ Mummyland Treasures удачу нужно испытать."
+      },
+      "stop2.png": {
+        title: "zubareff",
+        spriteId: "spr10",
+        offsetY: -32,
+        text: "Я Зевс, брат, у нас тут всё по красоте:\nЛибо занос, либо сидишь в пустоте.\nКупи бонус в Zeus vs Hades скорей —\nПускай Олимп бахнет для нас покрупней"
+      },
+      "stop3.png": {
+        title: "s1mple",
+        spriteId: "spr8",
+        offsetY: -60,
+        text: "Ты вошёл под своды древних стен,\nГде хранит века безмолвный плен.\nМне Анубис знак во тьме послал —\nЗначит, час судьбы твоей настал."
+      },
+      "stop4.png": {
+        title: "Vasya",
+        spriteId: "spr9",
+        offsetY: -60,
+        text: "Где кости гигантов белеют во тьме,\nГде эхо времён замирает в земле,\nГде каждый шаг будто таинственный знак —\nВ Dinopolis судьбе доверь свой шаг"
+      }
+    };
+
+    function showDeadTask(id) {
+      if (id === 'spr14') {
+        deadTitle.textContent = "Супер розыгрыш";
+        deadTask.textContent = "Розыгрыш чату 2000$";
+      } else if (id === 'spr35') {
+        deadTitle.textContent = "Супер бонус";
+        deadTask.textContent = "Купи бонус за 10.000$";
+      } else if (id === 'spr53') {
+        deadTitle.textContent = "Супер задание";
+        deadTask.textContent = "Здесь будет текст задания..."; // Placeholder or actual task
+      } else {
+        deadTitle.textContent = "Dead Cell";
+        deadTask.textContent = "1. Супер розыгрыш\n2. Супер бонус\n3. Супер задание";
+      }
+      deadOverlay.classList.add("visible");
+    }
+
+    deadClose.addEventListener("click", () => {
+      deadOverlay.classList.remove("visible");
+    });
+
+    function showZadanieTask(text) {
+      if (text) zadanieText.textContent = text;
+      zadanieOverlay.classList.add("visible");
+    }
+
+    function hideZadanieTask() {
+      zadanieOverlay.classList.remove("visible");
+    }
+
+
+    function buildDogWheel() {
+      if (!dogWheel) return;
+      dogWheel.innerHTML = "";
+      const count = dogSlotsPool.length;
+      const step = 360 / count;
+      const radius = 112;
+      dogSlotsPool.forEach((name, i) => {
+        const centerAngle = i * step + step / 2;
+        const angle = centerAngle - 90;
+        const label = document.createElement("div");
+        label.className = "dog-label";
+        label.textContent = name;
+        label.style.transform = `rotate(${angle}deg) translate(48px, -50%)`;
+        dogWheel.appendChild(label);
+      });
+    }
+
+    function showDogTask() {
+      dogSlotName.textContent = "";
+      dogSlotName.style.display = "none";
+      dogPrice.style.display = "none";
+      dogSpinBtn.disabled = false;
+      dogSpinBtn.style.display = "inline-block";
+      dogCloseBtn.style.display = "none";
+      dogIsSpinning = false;
+      dogOverlay.classList.add("visible");
+    }
+
+    function hideDogTask() {
+      dogIsSpinning = false;
+      dogOverlay.classList.remove("visible");
+    }
+
+    function spinDog() {
+      if (dogIsSpinning) return;
+      dogIsSpinning = true;
+      dogSpinBtn.disabled = true;
+
+      const count = dogSlotsPool.length;
+      const step = 360 / count;
+      const winIndex = Math.floor(Math.random() * count);
+      const targetCenter = winIndex * step + step / 2;
+      const targetDeg = 360 - targetCenter;
+      dogWheelDeg += 360 * 6 + targetDeg;
+      dogWheel.style.transform = `rotate(${dogWheelDeg}deg)`;
+
+      const onDone = () => {
+        dogWheel.removeEventListener("transitionend", onDone);
+        const finalName = dogSlotsPool[winIndex];
+        dogSlotName.textContent = finalName;
+        dogSlotName.style.display = "block";
+        dogPrice.textContent = "2000$";
+        dogPrice.style.display = "block";
+        dogCloseBtn.style.display = "inline-block";
+        dogIsSpinning = false;
+      };
+      dogWheel.addEventListener("transitionend", onDone, { once: true });
+    }
+
+    function buildFishWheel() {
+      if (!fishWheel) return;
+      fishWheel.innerHTML = "";
+      const count = fishSlotsPool.length;
+      const step = 360 / count;
+      fishSlotsPool.forEach((name, i) => {
+        const centerAngle = i * step + step / 2;
+        const angle = centerAngle - 90;
+        const label = document.createElement("div");
+        label.className = "fish-label";
+        label.textContent = name;
+        label.style.transform = `rotate(${angle}deg) translate(66px, -50%)`;
+        fishWheel.appendChild(label);
+      });
+    }
+
+    function showFishTask() {
+      fishSlotName.textContent = "";
+      fishSlotName.style.display = "none";
+      fishPrice.style.display = "none";
+      fishSpinBtn.disabled = false;
+      fishSpinBtn.style.display = "inline-block";
+      fishCloseBtn.style.display = "none";
+      fishIsSpinning = false;
+      fishOverlay.classList.add("visible");
+    }
+
+    function hideFishTask() {
+      fishIsSpinning = false;
+      fishOverlay.classList.remove("visible");
+    }
+
+    function spinFish() {
+      if (fishIsSpinning) return;
+      fishIsSpinning = true;
+      fishSpinBtn.disabled = true;
+
+      const count = fishSlotsPool.length;
+      const step = 360 / count;
+      const winIndex = Math.floor(Math.random() * count);
+      const targetCenter = winIndex * step + step / 2;
+      const targetDeg = 360 - targetCenter;
+
+      const currentMod = fishWheelDeg % 360;
+      let diff = targetDeg - currentMod;
+      if (diff < 0) diff += 360;
+
+      fishWheelDeg += 360 * 6 + diff;
+      fishWheel.style.transform = `rotate(${fishWheelDeg}deg)`;
+
+      const onDone = () => {
+        fishWheel.removeEventListener("transitionend", onDone);
+        const finalName = fishSlotsPool[winIndex];
+        fishSlotName.textContent = finalName;
+        fishSlotName.style.display = "block";
+        fishPrice.style.display = "block";
+        fishCloseBtn.style.display = "inline-block";
+        fishIsSpinning = false;
+      };
+      fishWheel.addEventListener("transitionend", onDone, { once: true });
+    }
+
+    svitokClose.addEventListener("click", hideSvitok);
+    svitokOverlay.addEventListener("click", (e) => {
+      if (e.target === svitokOverlay) hideSvitok();
+    });
+    bonusClose.addEventListener("click", hideBonusTask);
+    bonusOverlay.addEventListener("click", (e) => {
+      if (e.target === bonusOverlay) hideBonusTask();
+    });
+    giftClose.addEventListener("click", hideGiftTask);
+    giftOverlay.addEventListener("click", (e) => {
+      if (e.target === giftOverlay) hideGiftTask();
+    });
+    zadanieClose.addEventListener("click", hideZadanieTask);
+    zadanieOverlay.addEventListener("click", (e) => {
+      if (e.target === zadanieOverlay) hideZadanieTask();
+    });
+
+    fishSpinBtn.addEventListener("click", spinFish);
+    fishCloseBtn.addEventListener("click", hideFishTask);
+    fishOverlay.addEventListener("click", (e) => {
+      if (e.target === fishOverlay && !fishIsSpinning && fishCloseBtn.style.display !== "none") hideFishTask();
+    });
+
+    buildFishWheel();
+    buildDogWheel();
+
+    dogSpinBtn.addEventListener("click", spinDog);
+    dogCloseBtn.addEventListener("click", hideDogTask);
+    dogOverlay.addEventListener("click", (e) => {
+      if (e.target === dogOverlay && !dogIsSpinning && dogCloseBtn.style.display !== "none") hideDogTask();
+    });
+
+    function getFrontFaceKey(model) {
+      const viewDir = new THREE.Vector3(0, 0, 1);
+      const candidates = [
+        { key: "posX", dir: new THREE.Vector3(1, 0, 0) },
+        { key: "negX", dir: new THREE.Vector3(-1, 0, 0) },
+        { key: "posY", dir: new THREE.Vector3(0, 1, 0) },
+        { key: "negY", dir: new THREE.Vector3(0, -1, 0) },
+        { key: "posZ", dir: new THREE.Vector3(0, 0, 1) },
+        { key: "negZ", dir: new THREE.Vector3(0, 0, -1) }
+      ];
+
+      let bestKey = "posZ";
+      let bestDot = -Infinity;
+
+      for (const c of candidates) {
+        const worldDir = c.dir.clone().applyQuaternion(model.quaternion);
+        const dot = worldDir.dot(viewDir);
+        if (dot > bestDot) {
+          bestDot = dot;
+          bestKey = c.key;
+        }
+      }
+
+      return bestKey;
+    }
+    // Pre-load the custom texture for the new die
+    const dieTextureLoader = new THREE.TextureLoader();
+    const dieBaseColorTex = dieTextureLoader.load("Die_Die_base_BaseColor.png");
+    dieBaseColorTex.encoding = THREE.sRGBEncoding;
+
+    const loader = new THREE.FBXLoader();
+    loader.load(
+      "Die.fbx",
+      (model) => {
+        model.traverse((child) => {
+          if (child.isMesh) {
+            child.material = new THREE.MeshPhongMaterial({
+              color: 0xffffff,
+              map: dieBaseColorTex,
+              side: THREE.DoubleSide
+            });
+          }
+        });
+
+        const box = new THREE.Box3().setFromObject(model);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const targetSize = 90;
+        const fitScale = targetSize / maxDim;
+
+        model.position.sub(center);
+        model.scale.setScalar(fitScale);
+        // Front view: cube face looks toward the camera.
+        model.quaternion.copy(getFaceQuaternion("posZ"));
+        scene.add(model);
+        objectModel = model;
+        const rawValue = frontAxisToValue[getFrontFaceKey(model)];
+        rollResult.textContent = `Выпало: ${calibratedValueMap[rawValue]}`;
+      },
+      undefined,
+      (error) => {
+        console.error("FBX load error:", error);
+        rollResult.textContent = "Ошибка загрузки Die.fbx";
+      }
+    );
+
+    if (CHIP_ENABLED) {
+      const gltfLoader = new THREE.GLTFLoader();
+      gltfLoader.load(
+        "zloy1.glb",
+        (gltf) => {
+          const model = gltf.scene;
+          const initialBox = new THREE.Box3().setFromObject(model);
+          const center = initialBox.getCenter(new THREE.Vector3());
+          const size = initialBox.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const fitScale = 1.35 / maxDim;
+          model.position.sub(center);
+          model.scale.setScalar(fitScale);
+
+          // Align model so its "feet" sit on the cell anchor line.
+          const alignedBox = new THREE.Box3().setFromObject(model);
+          model.position.y -= alignedBox.min.y;
+
+          chipScene.add(model);
+          chipModel = model;
+        },
+        undefined,
+        (error) => {
+          console.error("GLB load error:", error);
+        }
+      );
+    } else {
+      chipHost.style.display = "none";
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (objectModel && isRolling) {
+        objectModel.rotation.x += angularVelocity.x;
+        objectModel.rotation.y += angularVelocity.y;
+        objectModel.rotation.z += angularVelocity.z;
+        angularVelocity.multiplyScalar(0.985);
+        rollFramesLeft -= 1;
+
+        if (rollFramesLeft <= 0 || angularVelocity.length() < 0.01) {
+          isRolling = false;
+          settleFromQuat = objectModel.quaternion.clone();
+          settleToQuat = getFaceQuaternion(pendingFrontKey);
+          isSettling = true;
+          settleT = 0;
+        }
+      }
+
+      if (objectModel && isSettling) {
+        settleT = Math.min(1, settleT + 0.08);
+        objectModel.quaternion.slerpQuaternions(settleFromQuat, settleToQuat, settleT);
+        if (settleT >= 1) {
+          isSettling = false;
+          const rawValue = frontAxisToValue[getFrontFaceKey(objectModel)];
+          const rolledValue = calibratedValueMap[rawValue];
+          rollResult.textContent = `Выпало: ${rolledValue}`;
+          moveChipBySteps(rolledValue);
+        }
+      }
+
+      if (chipModel && chipSpinEnabled) {
+        chipModel.rotation.y += 0.02;
+      }
+
+      updateBackgroundLoop();
+      renderer.render(scene, camera);
+      chipRenderer.render(chipScene, chipCamera);
+    }
+    animate();
+
+    rollBtn.addEventListener("click", () => {
+      if (!objectModel || isRolling || isSettling) return;
+      hideZloyBubble();
+      if (window.dogTaskTimeout) clearTimeout(window.dogTaskTimeout);
+      rollResult.textContent = "Выпало: ...";
+      const keys = Object.keys(frontPresets);
+      pendingFrontKey = keys[Math.floor(Math.random() * keys.length)];
+      angularVelocity.set(
+        0.25 + Math.random() * 0.25,
+        0.25 + Math.random() * 0.25,
+        0.25 + Math.random() * 0.25
+      );
+      rollFramesLeft = 320 + Math.floor(Math.random() * 40);
+      isRolling = true;
+    });
+
+    window.addEventListener("resize", () => {
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+
+      const cw = chipHost.clientWidth;
+      const ch = chipHost.clientHeight;
+      chipCamera.aspect = cw / ch;
+      chipCamera.updateProjectionMatrix();
+      chipRenderer.setPixelRatio(Math.min(window.devicePixelRatio * 1.5, 3));
+      chipRenderer.setSize(cw, ch);
+
+      const bw = bgHost.clientWidth;
+      const bh = bgHost.clientHeight;
+      bgRenderer.setSize(bw, bh);
+    });
+
+    // Move character to a new board cell center.
+    function setChipCell(x, y) {
+      chipHost.style.left = `${x}px`;
+      chipHost.style.top = `${y + CHIP_Y_OFFSET}px`;
+    }
+    window.setChipCell = setChipCell;
+
+    function parseSpriteStateFromStyle(el, idx) {
+      const transform = el.style.transform || "";
+      const rx = Number((transform.match(/rotateX\(([-\d.]+)deg\)/i) || [])[1] || 0);
+      const ry = Number((transform.match(/rotateY\(([-\d.]+)deg\)/i) || [])[1] || 0);
+      const rz = Number((transform.match(/rotateZ\(([-\d.]+)deg\)/i) || [])[1] || 0);
+      const sc = Number((transform.match(/scale\(([-\d.]+)\)/i) || [])[1] || 1);
+      return {
+        x: Number(el.style.left.replace("px", "")) || 0,
+        y: Number(el.style.top.replace("px", "")) || 0,
+        z: Number(el.style.zIndex || idx),
+        rotationX: Number.isFinite(rx) ? rx : 0,
+        rotationY: Number.isFinite(ry) ? ry : 0,
+        rotationZ: Number.isFinite(rz) ? rz : 0,
+        scale: Number.isFinite(sc) ? sc : 1,
+        asset: (el.getAttribute("src") || "").toLowerCase()
+      };
+    }
+
+    let allCells = Array.from(document.querySelectorAll(".placed-sprite"));
+    const spriteState = new WeakMap();
+    allCells.forEach((el, idx) => spriteState.set(el, parseSpriteStateFromStyle(el, idx)));
+    let bonusSlotByCell = new WeakMap();
+
+    function shuffleArray(list) {
+      const arr = list.slice();
+      for (let i = arr.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function assignBonusSlots() {
+      bonusSlotByCell = new WeakMap();
+      const bonusCells = allCells
+        .filter((el) => (spriteState.get(el)?.asset || "") === "bonus.png")
+        .slice()
+        .sort((a, b) => spriteState.get(a).z - spriteState.get(b).z);
+      const shuffledSlots = shuffleArray(bonusSlotsPool);
+      bonusCells.forEach((el, i) => {
+        bonusSlotByCell.set(el, shuffledSlots[i % shuffledSlots.length]);
+      });
+    }
+
+
+    // === ZLOY SPEECH BUBBLE ===
+    const zloyBubble = (() => {
+      const zloySpr = document.querySelector('.placed-sprite[data-id="spr1"]');
+      if (!zloySpr) return null;
+      const bubble = document.createElement('div');
+      bubble.className = 'zloy-bubble';
+      bubble.innerHTML = '<span class="zloy-bubble-name">Zloy:</span>' +
+        'Я Зевс, брат, у нас тут всё по красоте:\nЛибо занос, либо сидишь в пустоте.\nКупи бонус в Zeus vs Hades скорей —\nПускай Олимп бахнет для нас покрупней';
+      zloySpr.parentElement.appendChild(bubble);
+      return { el: bubble, sprite: zloySpr };
+    })();
+
+    function showZloyBubble() {
+      if (!zloyBubble) return;
+      const sp = zloyBubble.sprite;
+      const st = spriteState.get(sp);
+      if (!st) return;
+      zloyBubble.el.style.left = st.x + 'px';
+      zloyBubble.el.style.top = st.y + 'px';
+      zloyBubble.el.classList.add('visible');
+    }
+    function hideZloyBubble() {
+      if (!zloyBubble) return;
+      zloyBubble.el.classList.remove('visible');
+    }
+
+    const stopBubbles = (() => {
+      const out = {};
+      Object.entries(stopMessages).forEach(([asset, meta]) => {
+        const sp = document.querySelector(`.placed-sprite[data-id="${meta.spriteId}"]`);
+        if (!sp || !sp.parentElement) return;
+        const bubble = document.createElement("div");
+        bubble.className = "zloy-bubble";
+        if (asset === "stop1.png") bubble.classList.add("palaga-bubble");
+        bubble.innerHTML = `<span class="zloy-bubble-name">${meta.title}:</span>${meta.text}`;
+        sp.parentElement.appendChild(bubble);
+        out[asset] = { el: bubble, sprite: sp };
+      });
+      return out;
+    })();
+
+    function hideStopBubbles() {
+      Object.values(stopBubbles).forEach((b) => b.el.classList.remove("visible"));
+    }
+
+    function showStopBubble(asset) {
+      hideStopBubbles();
+      const bubbleObj = stopBubbles[asset];
+      if (!bubbleObj) return;
+      const st = spriteState.get(bubbleObj.sprite);
+      if (!st) return;
+      const meta = stopMessages[asset] || {};
+      const offsetX = Number(meta.offsetX) || 0;
+      const offsetY = Number(meta.offsetY) || 0;
+      bubbleObj.el.style.left = `${st.x + offsetX}px`;
+      bubbleObj.el.style.top = `${st.y + offsetY}px`;
+      bubbleObj.el.classList.add("visible");
+    }
+
+
+    // === TIME OVERLAY LOGIC ===
+    const timeOverlay = document.getElementById("time-overlay");
+    const timeTimerDisplay = document.getElementById("time-timer-display");
+    const timeResultMsg = document.getElementById("time-result-msg");
+    const timeBtnSuccess = document.getElementById("time-btn-success");
+    const timeBtnFail = document.getElementById("time-btn-fail");
+    const timeBtnClose = document.getElementById("time-btn-close");
+    let timeInterval = null;
+
+    function showTimeTask() {
+      timeOverlay.classList.add("visible");
+      timeBtnSuccess.style.display = "none";
+      timeBtnFail.style.display = "none";
+      timeBtnClose.style.display = "none";
+      timeResultMsg.style.display = "none";
+      timeTimerDisplay.style.display = "block";
+      timeTimerDisplay.textContent = "15";
+
+      let timeLeft = 15;
+      if (timeInterval) clearInterval(timeInterval);
+
+      timeInterval = setInterval(() => {
+        timeLeft -= 1;
+        timeTimerDisplay.textContent = String(timeLeft);
+        if (timeLeft <= 0) {
+          clearInterval(timeInterval);
+          timeBtnSuccess.style.display = "block";
+          timeBtnFail.style.display = "block";
+        }
+      }, 1000);
+    }
+
+    function closeTimePanel() {
+      timeOverlay.classList.remove("visible");
+    }
+
+    timeBtnSuccess.addEventListener("click", () => {
+      closeTimePanel();
+    });
+
+    timeBtnFail.addEventListener("click", () => {
+      timeResultMsg.style.display = "block";
+      timeBtnSuccess.style.display = "none";
+      timeBtnFail.style.display = "none";
+      timeTimerDisplay.style.display = "none";
+      timeBtnClose.style.display = "block";
+    });
+
+    timeBtnClose.addEventListener("click", () => {
+      closeTimePanel();
+    });
+
+    function handleCellLanding(el) {
+      const asset = (spriteState.get(el)?.asset || "").toLowerCase();
+      // Static decorative sprites — skip all overlays
+      const cellId = (el.getAttribute("data-id") || "").toLowerCase();
+      if (cellId.startsWith("static-")) return;
+      hideStopBubbles();
+
+      if (asset === "start.png" || asset === "srart.png") showSvitok("start");
+      if (asset === "finish.png") showSvitok("finish");
+      if (asset === "svitok.png") showSvitok("start");
+      if (asset === "bonus.png") showBonusTask(bonusSlotByCell.get(el));
+      if (asset === "gift.png") showGiftTask();
+      if (asset === "fish.png") showFishTask();
+      if (asset === "zadanie.png") showZadanieTask();
+
+      if (asset === "dig.png" || asset === "dog.png") {
+        if (window.dogTaskTimeout) clearTimeout(window.dogTaskTimeout);
+        showDogTask();
+      }
+
+      if (asset === "save.png") {
+        showZloyBubble();
+      } else {
+        hideZloyBubble();
+      }
+
+      if (asset === "time.png") showTimeTask();
+      if (asset === "dead.png") showDeadTask(el.getAttribute("data-id"));
+      if (stopMessages[asset]) {
+        showStopBubble(asset);
+      }
+    }
+
+    // Game cell assets that count as path cells
+    const GAME_CELL_ASSETS = new Set([
+      "bonus.png", "dead.png", "dog.png", "finish.png",
+      "fish.png", "gift.png", "start.png", "svitok.png",
+      "time.png", "zadanie.png", "stop1.png", "stop2.png", "stop3.png", "stop4.png"
+    ]);
+
+    function buildPathCells() {
+      const cellsByOrder = allCells
+        .map((el, idx) => {
+          const st = spriteState.get(el);
+          const id = (el.getAttribute("data-id") || "").toLowerCase();
+          // Skip static decorative sprites
+          if (id.startsWith('static-')) return null;
+          const idNum = Number((id.match(/^spr(\d+)$/) || [])[1] || Number.NaN);
+          return { el, z: st.z, asset: st.asset, idx, idNum };
+        })
+        .filter(Boolean)
+        .sort((a, b) => {
+          const aHasId = Number.isFinite(a.idNum);
+          const bHasId = Number.isFinite(b.idNum);
+          if (aHasId && bHasId && a.idNum !== b.idNum) return a.idNum - b.idNum;
+          if (a.z !== b.z) return a.z - b.z;
+          return a.idx - b.idx;
+        });
+
+      const startOrderIndex = cellsByOrder.findIndex(
+        (c) => c.asset === "start.png" || c.asset === "srart.png"
+      );
+      const finishOrderIndex = cellsByOrder.findIndex((c) => c.asset === "finish.png");
+      const path =
+        startOrderIndex >= 0 && finishOrderIndex >= 0 && finishOrderIndex >= startOrderIndex
+          ? cellsByOrder.slice(startOrderIndex, finishOrderIndex + 1)
+          : [];
+
+      allCells.forEach((el) => delete el.dataset.pathIndex);
+      path.forEach((c, i) => {
+        c.el.dataset.pathIndex = String(i);
+      });
+      return path;
+    }
+
+    let pathCells = buildPathCells();
+    assignBonusSlots();
+
+    let chipPathIndex = 0;
+    let chipMoving = false;
+    let chipMoveQueuedIndex = null;
+
+    function getCellAnchor(el) {
+      const st = spriteState.get(el);
+      if (!st) return { x: 0, y: 0 };
+      const rxRad = (st.rotationX * Math.PI) / 180;
+      const ryRad = (st.rotationY * Math.PI) / 180;
+      const w = el.naturalWidth || 0;
+      const h = el.naturalHeight || 0;
+      const shiftX = Math.sin(ryRad) * 0.18 * w * st.scale;
+      const shiftY = Math.sin(rxRad) * 0.18 * h * st.scale;
+      return { x: st.x + shiftX, y: st.y + shiftY };
+    }
+
+    if (pathCells.length) {
+      const a = getCellAnchor(pathCells[0].el);
+      setChipCell(a.x, a.y);
+      handleCellLanding(pathCells[0].el);
+    }
+
+    function waitChipTransition() {
+      return new Promise((resolve) => {
+        const onEnd = () => {
+          chipHost.removeEventListener("transitionend", onEnd);
+          resolve();
+        };
+        chipHost.addEventListener("transitionend", onEnd, { once: true });
+        setTimeout(() => {
+          chipHost.removeEventListener("transitionend", onEnd);
+          resolve();
+        }, 560);
+      });
+    }
+
+    function waitMs(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function moveChipToPathIndex(targetIndex) {
+      if (!pathCells.length) return;
+      hideStopBubbles();
+      const clamped = Math.max(0, Math.min(pathCells.length - 1, targetIndex));
+      if (chipMoving) {
+        chipMoveQueuedIndex = clamped;
+        return;
+      }
+
+      chipMoving = true;
+      const direction = clamped >= chipPathIndex ? 1 : -1;
+
+      // Always move one cell at a time to pass every cell on the path.
+      while (chipPathIndex !== clamped) {
+        chipPathIndex += direction;
+        const next = pathCells[chipPathIndex];
+        const a = getCellAnchor(next.el);
+        setChipCell(a.x, a.y);
+        await waitChipTransition();
+        await waitMs(CHIP_STEP_PAUSE_MS);
+
+        // Check for cells that stop movement
+        const stepAsset = (spriteState.get(next.el)?.asset || "").toLowerCase();
+        const stepId = (next.el.getAttribute('data-id') || '').toLowerCase();
+
+        // Stop on first portal (spr8)
+        if (stepAsset === "portal.png" && stepId === "spr8") {
+          break;
+        }
+        // Stop on save
+        if (stepAsset === "save.png") {
+          break;
+        }
+        // Dog cell no longer stops movement
+        // Stop on custom stop cells
+        if (stepAsset === "stop1.png" || stepAsset === "stop2.png" || stepAsset === "stop3.png" || stepAsset === "stop4.png") {
+          break;
+        }
+      }
+
+      handleCellLanding(pathCells[chipPathIndex].el);
+
+      chipMoving = false;
+      if (chipMoveQueuedIndex !== null && chipMoveQueuedIndex !== chipPathIndex) {
+        const queued = chipMoveQueuedIndex;
+        chipMoveQueuedIndex = null;
+        moveChipToPathIndex(queued);
+      } else {
+        chipMoveQueuedIndex = null;
+      }
+    }
+
+    function moveChipBySteps(steps) {
+      const amount = Number(steps) || 0;
+      if (!pathCells.length || amount <= 0) return;
+      const target = Math.min(pathCells.length - 1, chipPathIndex + amount);
+      moveChipToPathIndex(target);
+    }
+
+    window.moveChipToStep = (stepIndex) => {
+      moveChipToPathIndex(Number(stepIndex) || 0);
+    };
+
+    allCells.forEach((cell) => bindCellClick(cell));
+
+    const toolPanel = document.getElementById("tool-panel");
+    const showTools = document.getElementById("show-tools");
+    const hideTools = document.getElementById("hide-tools");
+    const cellSelect = document.getElementById("cell-select");
+    const cellX = document.getElementById("cell-x");
+    const cellY = document.getElementById("cell-y");
+    const cellStep = document.getElementById("cell-step");
+    const cellScale = document.getElementById("cell-scale");
+    const cellRz = document.getElementById("cell-rz");
+    const applyXY = document.getElementById("apply-xy");
+    const applySR = document.getElementById("apply-sr");
+    const copyOne = document.getElementById("copy-one");
+    const copyAllCells = document.getElementById("copy-all-cells");
+    const deleteCellBtn = document.getElementById("delete-cell");
+    const newCellAsset = document.getElementById("new-cell-asset");
+    const addCellBtn = document.getElementById("add-cell");
+    const toolStatus = document.getElementById("tool-status");
+
+    let selectedCell = allCells[0] || null;
+    let suppressNextCellClick = false;
+    let dragState = null;
+
+    function isToolModeEnabled() {
+      return !toolPanel.classList.contains("hidden") && getComputedStyle(toolPanel).display !== "none";
+    }
+
+    function refreshDragModeClass() {
+      const editing = isToolModeEnabled();
+      allCells.forEach((el) => {
+        el.classList.toggle("editable-drag", editing);
+      });
+    }
+
+    function setToolStatus(text) {
+      toolStatus.textContent = text;
+    }
+
+    function getCellLabel(el) {
+      const st = spriteState.get(el);
+      return `${st.asset} [z:${st.z}]`;
+    }
+
+    // Assets that should appear in the editor dropdown (game cells only)
+    const EDITOR_ASSET_WHITELIST = new Set([
+      "bonus.png", "dead.png", "dog.png", "finish.png",
+      "fish.png", "gift.png", "start.png", "svitok.png",
+      "time.png", "zadanie.png", "cub.png", "loc1.png", "loc4.png",
+      "stop1.png", "stop2.png", "stop3.png", "stop4.png"
+    ]);
+
+    function refreshNewCellAssets() {
+      const assets = Array.from(EDITOR_ASSET_WHITELIST).sort((a, b) => a.localeCompare(b));
+      const prev = newCellAsset.value;
+      newCellAsset.innerHTML = "";
+      assets.forEach((asset) => {
+        const opt = document.createElement("option");
+        opt.value = asset;
+        opt.textContent = asset;
+        newCellAsset.appendChild(opt);
+      });
+      if (assets.length) {
+        newCellAsset.value = assets.includes(prev) ? prev : assets[0];
+      }
+    }
+
+    function refreshSelect() {
+      const prev = selectedCell;
+      cellSelect.innerHTML = "";
+      allCells
+        .slice()
+        .sort((a, b) => spriteState.get(a).z - spriteState.get(b).z)
+        .forEach((el) => {
+          const option = document.createElement("option");
+          option.value = String(allCells.indexOf(el));
+          option.textContent = getCellLabel(el);
+          cellSelect.appendChild(option);
+        });
+      if (prev && allCells.includes(prev)) {
+        cellSelect.value = String(allCells.indexOf(prev));
+      } else if (allCells.length) {
+        cellSelect.value = "0";
+        selectedCell = allCells[0];
+      }
+    }
+
+    function syncInputsFromSelected() {
+      if (!selectedCell) return;
+      const st = spriteState.get(selectedCell);
+      cellX.value = String(Math.round(st.x));
+      cellY.value = String(Math.round(st.y));
+      cellScale.value = String(st.scale);
+      cellRz.value = String(st.rotationZ);
+    }
+
+    function applyStateToCell(el) {
+      const st = spriteState.get(el);
+      el.style.left = `${st.x}px`;
+      el.style.top = `${st.y}px`;
+      el.style.zIndex = String(st.z);
+      normalizeSpriteRender(el);
+      pathCells = buildPathCells();
+      assignBonusSlots();
+      if (pathCells.length) {
+        chipPathIndex = Math.max(0, Math.min(pathCells.length - 1, chipPathIndex));
+      }
+    }
+
+    function bindCellClick(el) {
+      el.addEventListener("click", () => {
+        if (suppressNextCellClick) return;
+        const idx = Number(el.dataset.pathIndex);
+        if (Number.isFinite(idx)) moveChipToPathIndex(idx);
+        if (isToolModeEnabled()) {
+          selectedCell = el;
+          refreshSelect();
+          syncInputsFromSelected();
+        }
+      });
+
+      el.addEventListener("pointerdown", (e) => {
+        if (!isToolModeEnabled()) return;
+        if (e.button !== 0) return;
+        const st = spriteState.get(el);
+        if (!st) return;
+        e.preventDefault();
+        selectedCell = el;
+        refreshSelect();
+        syncInputsFromSelected();
+        dragState = {
+          el,
+          startX: e.clientX,
+          startY: e.clientY,
+          originX: st.x,
+          originY: st.y,
+          moved: false
+        };
+        el.classList.add("dragging");
+      });
+    }
+
+    document.addEventListener("pointermove", (e) => {
+      if (!dragState) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) dragState.moved = true;
+      const st = spriteState.get(dragState.el);
+      if (!st) return;
+      st.x = Math.round(dragState.originX + dx);
+      st.y = Math.round(dragState.originY + dy);
+      applyStateToCell(dragState.el);
+      syncInputsFromSelected();
+    });
+
+    document.addEventListener("pointerup", () => {
+      if (!dragState) return;
+      dragState.el.classList.remove("dragging");
+      if (dragState.moved) {
+        suppressNextCellClick = true;
+        setTimeout(() => {
+          suppressNextCellClick = false;
+        }, 0);
+      }
+      dragState = null;
+    });
+
+    function parseNum(v, fallback = 0) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function modifySelected(fn) {
+      if (!selectedCell) return;
+      const st = spriteState.get(selectedCell);
+      fn(st);
+      applyStateToCell(selectedCell);
+      syncInputsFromSelected();
+    }
+
+    hideTools.addEventListener("click", () => {
+      toolPanel.classList.add("hidden");
+      showTools.classList.add("visible");
+      refreshDragModeClass();
+    });
+
+    showTools.addEventListener("click", () => {
+      toolPanel.classList.remove("hidden");
+      showTools.classList.remove("visible");
+      refreshDragModeClass();
+    });
+
+    cellSelect.addEventListener("change", () => {
+      const idx = Number(cellSelect.value);
+      selectedCell = Number.isFinite(idx) ? allCells[idx] : null;
+      syncInputsFromSelected();
+    });
+
+    document.querySelectorAll("[data-move]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const step = Math.max(1, parseNum(cellStep.value, 5));
+        const dir = btn.dataset.move;
+        modifySelected((st) => {
+          if (dir === "up") st.y -= step;
+          if (dir === "down") st.y += step;
+          if (dir === "left") st.x -= step;
+          if (dir === "right") st.x += step;
+        });
+      });
+    });
+
+    applyXY.addEventListener("click", () => {
+      modifySelected((st) => {
+        st.x = parseNum(cellX.value, st.x);
+        st.y = parseNum(cellY.value, st.y);
+      });
+    });
+
+    applySR.addEventListener("click", () => {
+      modifySelected((st) => {
+        st.scale = parseNum(cellScale.value, st.scale);
+        st.rotationZ = parseNum(cellRz.value, st.rotationZ);
+      });
+    });
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      }
+    }
+
+    copyOne.addEventListener("click", async () => {
+      if (!selectedCell) return;
+      const st = spriteState.get(selectedCell);
+      const payload = {
+        id: selectedCell.getAttribute("data-id") || "",
+        asset: selectedCell.getAttribute("src"),
+        x: Math.round(st.x),
+        y: Math.round(st.y),
+        rotationX: st.rotationX,
+        rotationY: st.rotationY,
+        rotationZ: st.rotationZ,
+        scale: Number(st.scale.toFixed(4)),
+        zIndex: st.z
+      };
+      const ok = await copyText(JSON.stringify(payload, null, 2));
+      setToolStatus(ok ? "Скопировано: выбранная клетка" : "Не удалось скопировать");
+    });
+
+    copyAllCells.addEventListener("click", async () => {
+      const payload = allCells
+        .slice()
+        .sort((a, b) => spriteState.get(a).z - spriteState.get(b).z)
+        .map((el, i) => {
+          const st = spriteState.get(el);
+          return {
+            id: `spr${i + 1}`,
+            asset: el.getAttribute("src"),
+            x: Math.round(st.x),
+            y: Math.round(st.y),
+            rotationX: st.rotationX,
+            rotationY: st.rotationY,
+            rotationZ: st.rotationZ,
+            scale: Number(st.scale.toFixed(4)),
+            zIndex: st.z
+          };
+        });
+      const ok = await copyText(JSON.stringify(payload, null, 2));
+      setToolStatus(ok ? "Скопировано: все клетки" : "Не удалось скопировать");
+    });
+
+    deleteCellBtn.addEventListener("click", () => {
+      if (!selectedCell) {
+        setToolStatus("Нет выбранной клетки");
+        return;
+      }
+      const idx = allCells.indexOf(selectedCell);
+      if (idx < 0) return;
+
+      const removed = selectedCell;
+      removed.remove();
+      allCells.splice(idx, 1);
+      selectedCell = allCells[Math.max(0, idx - 1)] || null;
+
+      pathCells = buildPathCells();
+      assignBonusSlots();
+      if (pathCells.length) {
+        chipPathIndex = Math.max(0, Math.min(pathCells.length - 1, chipPathIndex));
+        const anchor = getCellAnchor(pathCells[chipPathIndex].el);
+        setChipCell(anchor.x, anchor.y);
+      }
+
+      refreshSelect();
+      refreshNewCellAssets();
+      syncInputsFromSelected();
+      setToolStatus("Клетка удалена");
+    });
+
+    addCellBtn.addEventListener("click", () => {
+      const asset = (newCellAsset.value || "").trim();
+      if (!asset) {
+        setToolStatus("Выбери ассет для новой клетки");
+        return;
+      }
+
+      const ref = selectedCell ? spriteState.get(selectedCell) : null;
+      const nextZ =
+        allCells.length > 0
+          ? Math.max(...allCells.map((el) => spriteState.get(el).z)) + 1
+          : 0;
+
+      const img = document.createElement("img");
+      img.className = "placed-sprite";
+      img.src = asset;
+      img.alt = "";
+
+      const state = {
+        x: ref ? ref.x + 24 : 640,
+        y: ref ? ref.y + 24 : 360,
+        z: nextZ,
+        rotationX: ref ? ref.rotationX : 0,
+        rotationY: ref ? ref.rotationY : 0,
+        rotationZ: ref ? ref.rotationZ : 0,
+        scale: ref ? ref.scale : 0.05,
+        asset: asset.toLowerCase()
+      };
+      spriteState.set(img, state);
+
+      const spritesLayer = document.getElementById("sprites-layer");
+      spritesLayer.appendChild(img);
+      allCells.push(img);
+      bindCellClick(img);
+
+      if (img.complete) {
+        applyStateToCell(img);
+      } else {
+        img.addEventListener("load", () => applyStateToCell(img), { once: true });
+      }
+
+      selectedCell = img;
+      refreshSelect();
+      refreshNewCellAssets();
+      syncInputsFromSelected();
+      setToolStatus(`Добавлена клетка: ${asset}`);
+    });
+
+    // Match sprite rendering with editor.html (pseudo-3D for X/Y and Z-spin on 2D plane).
+    function parseNumber(str, fallback = 0) {
+      const n = Number(str);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function normalizeSpriteRender(img) {
+      const st = spriteState.get(img) || {
+        rotationX: 0,
+        rotationY: 0,
+        rotationZ: 0,
+        scale: 1
+      };
+
+      const rx = st.rotationX;
+      const ry = st.rotationY;
+      const rz = st.rotationZ;
+      const baseScale = st.scale;
+
+      const rxRad = (rx * Math.PI) / 180;
+      const ryRad = (ry * Math.PI) / 180;
+      const sx = Math.max(0.1, Math.cos(ryRad)) * baseScale;
+      const sy = Math.max(0.1, Math.cos(rxRad)) * baseScale;
+      const shiftX = Math.sin(ryRad) * 0.18 * img.naturalWidth * baseScale;
+      const shiftY = Math.sin(rxRad) * 0.18 * img.naturalHeight * baseScale;
+
+      img.style.transform =
+        `translate(-50%, -50%) translate(${shiftX}px, ${shiftY}px) rotate(${rz}deg) scale(${sx}, ${sy})`;
+    }
+
+    function initSpritesRender() {
+      document.querySelectorAll(".placed-sprite").forEach((img) => {
+        if (img.complete) {
+          normalizeSpriteRender(img);
+        } else {
+          img.addEventListener("load", () => normalizeSpriteRender(img), { once: true });
+        }
+      });
+    }
+
+    refreshSelect();
+    refreshNewCellAssets();
+    syncInputsFromSelected();
+    refreshDragModeClass();
+    setToolStatus("Панель готова. Можно скрыть и вернуть кнопкой «Панель».");
+    initSpritesRender();
+  </script>
+</body>
+
+</html>
+
+
+
+
+
+
+
+
+
